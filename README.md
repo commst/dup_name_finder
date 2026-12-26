@@ -1,5 +1,16 @@
 # 동일 파일 검색 (DupNameFinder)
 
+![동일 파일 검색 화면 시안](docs/screenshot.png)
+
+## 화면 시안
+
+- **실행 가능한 시안**: [`docs/index.html`](docs/index.html) — 파일을 내려받아 브라우저로 열면 예시 파일 24개로 검색, 선택, 삭제, 이름 바꾸기(F2), 끌어서 이동, 크기 기준 검색을 직접 해 볼 수 있습니다. 실제 파일은 건드리지 않습니다.
+  - 저장소 Settings → Pages에서 `main` 브랜치의 `/docs` 폴더를 게시하면 웹 주소로도 열 수 있습니다.
+- 위 이미지는 정적 화면 시안이며, 실제 프로그램 화면과 조금 다를 수 있습니다.
+
+개발 이력은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
+
+
 지정한 폴더(하위 폴더 포함)에서 **확장자와 상관없이 파일명이 같은 파일**을 찾아 세트별로 색을 달리해 보여주는 Windows 프로그램입니다. (C# WinForms, .NET 8)
 
 ## 빌드
@@ -37,4 +48,5 @@ Visual Studio 2022에서 `DupNameFinder.csproj`를 열어 바로 실행해도 �
 - `MainForm.cs` – 화면, 결과 표시, 열기/삭제/선택
 - `Scanner.cs` – 폴더 탐색과 비교 이름 생성 (`MakeKey`)
 - `Native.cs` – 탐색기 아이콘·유형 이름(SHGetFileInfo), 탐색기 스타일 목록
+- `docs/` – 화면 시안 (정적 이미지, 실행 가능한 HTML)
 - `Theme.cs` – 색상, 둥근 버튼·입력창·카드, 툴바 렌더러, 안내 화면

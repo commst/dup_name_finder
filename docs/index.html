@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>동일 파일 검색 — 실행 가능한 시안</title>
+<style>
+  :root {
+    --bg: #F4F6F9; --surface: #FFFFFF; --border: #E3E7ED; --border-strong: #CFD5DE;
+    --text: #1F2937; --muted: #6B7280; --disabled: #A8AEB8; --disabled-fill: #F3F4F6;
+    --accent: #2563EB; --accent-hover: #1D4ED8; --accent-soft: #E8EFFE;
+    --hover: #E9ECF1; --pressed: #DDE2E9; --danger: #DC2626;
+    --sel: #CCE4FF; --sel-border: #99C9FF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
+    font-size: 13px; color: var(--text); background: #C9D3E0;
+    display: flex; flex-direction: column; align-items: center; padding: 14px 20px 20px; gap: 10px;
+    user-select: none;
+  }
+  .banner { color: #334155; font-size: 12.5px; background: rgba(255,255,255,.7); border-radius: 999px; padding: 5px 14px; }
+  .banner b { color: var(--accent); }
+  .window {
+    width: min(1180px, 100%); flex: 1; min-height: 640px; max-height: 900px;
+    background: var(--bg); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: 0 18px 50px rgba(15,23,42,.28), 0 0 0 1px rgba(15,23,42,.12); position: relative;
+  }
+  svg { flex: none; }
+
+  .titlebar { height: 32px; background: #fff; display: flex; align-items: center; padding-left: 12px; font-size: 12px; flex: none; }
+  .titlebar .app-ic { width: 16px; height: 16px; border-radius: 4px; background: var(--accent); margin-right: 8px; display: grid; place-items: center; }
+  .titlebar .caps { margin-left: auto; display: flex; }
+  .titlebar .caps span { width: 46px; height: 32px; display: grid; place-items: center; color: #333; font-size: 14px; }
+
+  .header { height: 70px; background: #fff; border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 20px; gap: 14px; flex: none; }
+  .logo { width: 38px; height: 38px; border-radius: 9px; background: linear-gradient(135deg, #3B82F6, #1E40AF); display: grid; place-items: center; }
+  .header h1 { font-size: 18px; font-weight: 700; }
+  .header p { color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 10px; }
+  .search { margin: 16px 16px 0; padding: 12px 20px 10px; flex: none; }
+  .row { display: grid; grid-template-columns: 96px 1fr 128px; align-items: center; column-gap: 10px; }
+  .h44 { height: 44px; } .h34 { height: 34px; } .h24 { height: 24px; align-items: start; } .h30 { height: 30px; }
+  .label { color: var(--muted); }
+  input.text {
+    height: 34px; width: 100%; border: 1px solid var(--border-strong); border-radius: 7px; padding: 0 11px;
+    font: inherit; color: var(--text); background: #fff; outline: none; user-select: text;
+  }
+  input.text:focus { border: 1.6px solid var(--accent); padding: 0 10.4px; }
+  input.text:disabled { background: var(--disabled-fill); color: var(--disabled); }
+  input.text::placeholder { color: #9CA3AF; }
+  .btn {
+    height: 34px; border-radius: 7px; border: 1px solid var(--border-strong); background: #fff; color: var(--text);
+    display: flex; align-items: center; justify-content: center; gap: 7px; font: inherit; cursor: pointer;
+  }
+  .btn:hover { background: var(--hover); } .btn:active { background: var(--pressed); }
+  .btn:disabled { background: var(--disabled-fill); color: var(--disabled); border-color: var(--border); cursor: default; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-hover); }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .hint { color: var(--muted); font-size: 11.5px; grid-column: 2 / span 2; padding-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .opts { display: flex; align-items: center; gap: 22px; grid-column: 2 / span 2; white-space: nowrap; }
+  .opts label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  .opts label.off { color: var(--disabled); cursor: default; }
+  .opts input { accent-color: var(--accent); width: 14px; height: 14px; }
+  .note { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+
+  .toolbar { height: 48px; padding: 10px 18px 2px 12px; display: flex; align-items: center; gap: 2px; flex: none; position: relative; }
+  .tb { height: 32px; padding: 0 9px; display: flex; align-items: center; gap: 6px; border-radius: 6px; border: 0; background: none; font: inherit; color: var(--text); cursor: pointer; }
+  .tb:hover:not(:disabled) { background: var(--hover); }
+  .tb:active:not(:disabled) { background: var(--pressed); }
+  .tb:disabled { color: var(--disabled); cursor: default; }
+  .tb:disabled svg { opacity: .4; }
+  .tb.danger:not(:disabled) { color: var(--danger); }
+  .sep { width: 1px; height: 18px; background: var(--border-strong); margin: 0 8px; }
+  .toolbar .result { margin-left: auto; color: var(--muted); }
+
+  .list { margin: 4px 16px 14px; padding: 6px 6px 8px; flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+  .scroller { flex: 1; overflow: auto; outline: none; }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 1060px; }
+  thead th {
+    position: sticky; top: 0; background: #fff; z-index: 1; text-align: left; font-weight: 400; color: #4B5563;
+    height: 28px; padding: 0 8px; border-right: 1px solid #EEF0F3; white-space: nowrap; cursor: default;
+  }
+  thead th:hover { background: #F3F6FA; }
+  th.r, td.r { text-align: right; }
+  td { height: 26px; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  tr.item { cursor: default; }
+  tr.item:hover td { filter: brightness(.97); }
+  tr.group td { height: 30px; padding-top: 6px; color: #1E3A8A; }
+  tr.group .line { display: flex; align-items: center; gap: 10px; }
+  tr.group .line::after { content: ""; flex: 1; height: 1px; background: #D6E0F5; }
+  tr.item.sel td { background: var(--sel) !important; }
+  tr.item.focus td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
+  tr.item.drop td { background: #DDEBFF !important; box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
+  .name { display: flex; align-items: center; gap: 6px; overflow: hidden; }
+  .name span { overflow: hidden; text-overflow: ellipsis; }
+  .fi { width: 16px; height: 16px; flex: none; border-radius: 3px; position: relative; color: #fff; font-size: 6px; font-weight: 700; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 1px; }
+  .rename { height: 20px; font: inherit; border: 1px solid var(--accent); padding: 0 3px; width: 100%; outline: none; user-select: text; }
+
+  .empty { position: absolute; inset: 6px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; border-radius: 8px; }
+  .empty .circle { width: 76px; height: 76px; border-radius: 50%; background: var(--accent-soft); display: grid; place-items: center; margin-bottom: 12px; }
+  .empty h2 { font-size: 16px; }
+  .empty p { color: var(--muted); max-width: 520px; padding: 0 24px; }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .status { height: 26px; background: #fff; border-top: 1px solid var(--border); display: flex; align-items: center; padding: 0 14px; gap: 10px; color: var(--muted); font-size: 12px; flex: none; white-space: nowrap; }
+  .status #st-msg { overflow: hidden; text-overflow: ellipsis; }
+  .status .sel { margin-left: auto; }
+  .progress { width: 110px; height: 6px; border-radius: 3px; background: #E5E7EB; overflow: hidden; position: relative; flex: none; }
+  .progress::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; background: var(--accent); border-radius: 3px; animation: marquee 1.1s ease-in-out infinite; }
+  @keyframes marquee { from { left: -40%; } to { left: 100%; } }
+
+  .menu { position: fixed; min-width: 230px; background: #fff; border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: 0 8px 24px rgba(15,23,42,.16); padding: 4px; z-index: 50; }
+  .menu button { width: 100%; height: 28px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 4px; border: 0; background: none; font: inherit; color: var(--text); cursor: default; text-align: left; }
+  .menu button:hover:not(:disabled) { background: var(--accent-soft); }
+  .menu button:disabled { color: var(--disabled); }
+  .menu button.danger { color: var(--danger); }
+  .menu button kbd { margin-left: auto; color: var(--muted); font: 11.5px inherit; font-family: inherit; }
+  .menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 6px; }
+
+  .overlay { position: absolute; inset: 0; background: rgba(15,23,42,.18); display: grid; place-items: center; z-index: 60; }
+  .dialog { width: 470px; background: #fff; border-radius: 8px; box-shadow: 0 20px 50px rgba(15,23,42,.3); overflow: hidden; }
+  .dialog .cap { height: 32px; display: flex; align-items: center; padding: 0 12px; font-size: 12px; border-bottom: 1px solid var(--border); }
+  .dialog .body { padding: 18px 20px 8px; display: flex; gap: 14px; }
+  .dialog .ic { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; }
+  .dialog h3 { font-size: 15px; color: #1E3A8A; font-weight: 400; margin-bottom: 8px; }
+  .dialog .txt { white-space: pre-wrap; line-height: 1.55; word-break: break-all; }
+  .dialog .cmds { padding: 4px 20px 6px 66px; display: flex; flex-direction: column; gap: 2px; }
+  .dialog .cmd { text-align: left; border: 1px solid transparent; background: none; border-radius: 6px; padding: 8px 10px; font: inherit; color: var(--text); cursor: pointer; }
+  .dialog .cmd:hover, .dialog .cmd:focus { background: var(--accent-soft); border-color: #C7D7FB; outline: none; }
+  .dialog .cmd b { color: var(--accent); font-weight: 400; font-size: 14px; display: block; }
+  .dialog .cmd small { color: var(--muted); white-space: pre-wrap; }
+  .dialog .foot { background: #F3F4F6; padding: 10px 16px; display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+  .dialog .foot label { margin-right: auto; display: flex; align-items: center; gap: 6px; }
+  .dialog .foot .btn { min-width: 84px; height: 30px; }
+  .dialog .foot .btn:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .toast { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); background: #111827; color: #fff; padding: 9px 16px; border-radius: 8px; font-size: 12.5px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 70; white-space: nowrap; }
+  .toast.show { opacity: .94; }
+  .drag-ghost { position: fixed; top: -100px; left: -100px; background: var(--accent); color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="banner"><b>실행 가능한 시안</b> · 예시 파일로 실제 프로그램과 같은 방식으로 동작합니다. 실제 파일은 건드리지 않습니다.</div>
+
+<div class="window" id="win">
+  <div class="titlebar">
+    <div class="app-ic"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></div>
+    동일 파일 검색
+    <div class="caps"><span>—</span><span>☐</span><span>✕</span></div>
+  </div>
+
+  <div class="header">
+    <div class="logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></div>
+    <div>
+      <h1>동일 파일 검색</h1>
+      <p>하위 폴더까지 뒤져서, 이름이 같은 파일 또는 크기가 완전히 같은 파일을 세트로 묶어 보여줍니다</p>
+    </div>
+  </div>
+
+  <div class="card search">
+    <div class="row h44">
+      <div class="label">검색 폴더</div>
+      <input class="text" id="in-folder" value="D:\영상 정리" placeholder="검색할 폴더 경로">
+      <button class="btn" id="btn-browse"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h6l2 2h10v11H3z"/></svg>찾아보기</button>
+    </div>
+    <div class="row h34">
+      <div class="label">검색 기준</div>
+      <div class="opts">
+        <label><input type="radio" name="mode" value="name" checked> 파일명이 같은 파일</label>
+        <label><input type="radio" name="mode" value="size"> 파일 크기가 같은 파일</label>
+        <span class="note">※ 크기 기준일 때는 제외 문자열·제외 확장자·대소문자 옵션을 쓰지 않습니다 (0바이트 파일 제외)</span>
+      </div>
+    </div>
+    <div class="row h44">
+      <div class="label">제외 문자열</div>
+      <input class="text" id="in-exclude" value="(temp);_backup; - 복사본" placeholder="예: (temp);_backup; - 복사본"
+        title="확장자를 뺀 파일명에서 입력한 문자열을 지운 뒤 이름을 비교합니다.&#10;예) (temp) → filename.txt 와 filename(temp).txt 를 같은 세트로 표시&#10;여러 개는 세미콜론(;)으로 구분">
+      <button class="btn primary" id="btn-search"><svg id="search-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg><span id="search-label">검색</span></button>
+    </div>
+    <div class="row h24"><div></div><div class="hint">파일명에서 이 문자열을 지운 뒤 비교합니다.  예) (temp) → filename(temp).txt 와 filename.txt 를 같은 파일로 봅니다.  여러 개는 ; 로 구분</div></div>
+    <div class="row h44">
+      <div class="label">제외 확장자</div>
+      <input class="text" id="in-ext" value="srt; smi" placeholder="예: srt; smi; ass"
+        title="입력한 확장자의 파일은 검색 결과에 표시하지 않습니다.&#10;세트를 만들기 전에 빼므로, 남은 파일이 1개뿐이면 그 세트도 나오지 않습니다.&#10;srt / .srt / *.srt 모두 같은 뜻">
+      <div></div>
+    </div>
+    <div class="row h24"><div></div><div class="hint">이 확장자의 파일은 검색 결과에 표시하지 않습니다.  예) srt → *.srt 파일 제외.  여러 개는 ; 로 구분</div></div>
+    <div class="row h30">
+      <div class="label">옵션</div>
+      <div class="opts">
+        <label id="lbl-case"><input type="checkbox" id="chk-case"> 대소문자 구분</label>
+        <label><input type="checkbox" id="chk-hidden"> 숨김/시스템 파일 포함</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="tb" id="tb-del" title="휴지통으로 삭제 (Del)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>휴지통으로 삭제</button>
+    <button class="tb danger" id="tb-perm" title="영구 삭제 (Shift+Del)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>영구 삭제</button>
+    <div class="sep"></div>
+    <button class="tb" id="tb-auto" title="세트마다 하나만 남기고 나머지를 한 번에 선택"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M15 17l2 2 4-4"/></svg>자동 선택 ▾</button>
+    <div class="sep"></div>
+    <button class="tb" id="tb-folder"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6h6l2 2h10v3M3 6v13h15l3-8H7l-4 8"/></svg>파일 위치 열기</button>
+    <div class="result" id="result"></div>
+  </div>
+
+  <div class="card list">
+    <div class="scroller" id="scroller" tabindex="0">
+      <table>
+        <colgroup><col style="width:250px"><col style="width:270px"><col style="width:150px"><col style="width:130px"><col style="width:110px"><col style="width:150px"><col></colgroup>
+        <thead><tr id="head"></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="empty"></div>
+  </div>
+
+  <div class="status">
+    <div class="progress" id="progress" hidden></div>
+    <span id="st-msg">준비</span>
+    <span class="sel" id="st-sel"></span>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+"use strict";
+/* ───────────── 예시 파일 시스템 ───────────── */
+const ROOT = "D:\\영상 정리";
+let nextId = 1;
+const d = s => new Date(s);
+const FS = [
+  // [상대 폴더, 이름, 크기(바이트), 수정, 만든, 숨김]
+  ["2024\\여름", "가족여행_제주_2024.mp4", 1525045248, "2024-08-03T21:14", "2024-08-03T21:02"],
+  ["2024\\여름", "가족여행_제주_2024.srt", 48211, "2024-08-04T10:12", "2024-08-04T10:12"],
+  ["임시\\변환", "가족여행_제주_2024(temp).mkv", 1549195264, "2024-08-05T11:40", "2024-08-05T10:58"],
+  ["강의", "강의_3주차.mp4", 831944704, "2025-03-21T16:02", "2025-03-21T15:51"],
+  ["백업\\강의", "강의_3주차 - 복사본.mp4", 831944704, "2025-03-22T09:30", "2025-03-22T09:30"],
+  ["늘봄", "공연 리허설.mp4", 2154833920, "2026-11-02T20:47", "2026-11-02T20:33"],
+  ["늘봄", "공연 리허설.smi", 31877, "2026-11-03T09:10", "2026-11-03T09:10"],
+  ["늘봄\\원본", "공연 리허설_backup.mp4", 2154833920, "2026-11-02T20:47", "2026-11-03T01:12"],
+  ["늘봄\\메모", "공연 리허설.docx", 48231, "2026-11-04T14:15", "2026-11-04T14:05"],
+  ["2024\\여름", "썸네일.jpg", 421508, "2024-08-04T08:20", "2024-08-04T08:20"],
+  ["인쇄", "썸네일.pdf", 1948122, "2024-08-10T13:05", "2024-08-10T13:05"],
+  ["사진", "IMG_0001.JPG", 3825664, "2025-05-05T12:31", "2025-05-05T12:31"],
+  ["백업\\사진", "img_0001.jpg", 3825664, "2025-05-06T08:02", "2025-05-06T08:02"],
+  ["사진", "IMG_0002.jpg", 421508, "2025-05-05T12:33", "2025-05-05T12:33"],
+  ["문서", "견적서.xlsx", 58880, "2026-10-14T17:22", "2026-10-02T09:40"],
+  ["문서\\보관", "견적서.xlsx", 57344, "2026-09-30T11:05", "2026-09-30T11:05"],
+  ["음악", "아리랑.mp3", 8412160, "2023-12-01T19:00", "2023-12-01T19:00"],
+  ["음악\\무손실", "아리랑.flac", 31457280, "2023-12-01T19:05", "2023-12-01T19:05"],
+  ["문서", "회의록.docx", 33792, "2026-12-18T10:30", "2026-12-18T10:02"],
+  ["영상", "타임랩스.mp4", 254803968, "2025-01-01T07:45", "2025-01-01T07:45"],
+  ["임시", "빈 파일.txt", 0, "2026-12-20T15:00", "2026-12-20T15:00"],
+  ["임시", "새 텍스트 문서.txt", 0, "2026-12-21T09:12", "2026-12-21T09:12"],
+  ["사진", "desktop.ini", 282, "2025-05-05T12:00", "2025-05-05T12:00", true],
+  ["음악", "desktop.ini", 282, "2023-12-01T18:00", "2023-12-01T18:00", true],
+].map(([rel, name, size, m, c, hidden]) => ({ id: nextId++, folder: ROOT + "\\" + rel, name, size, modified: d(m), created: d(c), hidden: !!hidden }));
+
+const TYPES = {
+  mp4: ["MP4 파일", "#7C3AED"], mkv: ["MKV 파일", "#0EA5E9"], srt: ["SRT 파일", "#64748B"], smi: ["SMI 파일", "#64748B"],
+  docx: ["Microsoft Word 문서", "#2563EB"], xlsx: ["Microsoft Excel 워크시트", "#15803D"], jpg: ["JPG 파일", "#16A34A"],
+  pdf: ["PDF 문서", "#DC2626"], mp3: ["MP3 형식 소리", "#DB2777"], flac: ["FLAC 파일", "#BE185D"], txt: ["텍스트 문서", "#475569"],
+  ini: ["구성 설정", "#94A3B8"]
+};
+const PALETTE = ["#FEF6D8", "#E2EDFD", "#E0F5E6", "#FDE9F1", "#EEEAFD", "#DCF4F6", "#FEECDD", "#EFF1F4"];
+const COLUMNS = ["이름", "폴더", "수정한 날짜", "유형", "크기", "만든 날짜", "세트"];
+
+/* ───────────── 상태 ───────────── */
+const $ = id => document.getElementById(id);
+let groups = [];          // [{label, files:[file]}]
+let rows = [];            // 화면 순서의 파일 목록
+let selected = new Set(); // file id
+let focusId = null, anchorId = null;
+let sort = { col: -1, asc: true };
+let searching = false, lastScanInfo = "", lastQuery = null;
+let dragIds = null;
+
+/* ───────────── 도우미 ───────────── */
+const ext = n => { const i = n.lastIndexOf("."); return i > 0 ? n.slice(i + 1).toLowerCase() : ""; };
+const baseName = n => { const i = n.lastIndexOf("."); return i > 0 ? n.slice(0, i) : n; };
+const fullPath = f => f.folder + "\\" + f.name;
+const typeOf = f => (TYPES[ext(f.name)] || [(ext(f.name) ? ext(f.name).toUpperCase() + " 파일" : "파일"), "#64748B"]);
+const fmtKb = b => Math.ceil(b / 1024).toLocaleString("ko-KR") + " KB";
+function fmtBytes(b) {
+  const u = ["바이트", "KB", "MB", "GB", "TB"]; let v = b, i = 0;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return i === 0 ? b.toLocaleString("ko-KR") + " 바이트" : (Math.round(v * 100) / 100) + " " + u[i];
+}
+function fmtDate(dt) {
+  const p = n => String(n).padStart(2, "0"); const h = dt.getHours();
+  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())} ${h < 12 ? "오전" : "오후"} ${h % 12 || 12}:${p(dt.getMinutes())}`;
+}
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const byId = id => FS.find(f => f.id === id);
+const sameFolder = (a, b) => a.replace(/\\+$/, "").toLowerCase() === b.replace(/\\+$/, "").toLowerCase();
+const collator = new Intl.Collator("ko", { numeric: true, sensitivity: "base" });
+
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+function setStatus(msg) { $("st-msg").textContent = msg; }
+
+/* ───────────── 검색 (Scanner.cs 와 같은 규칙) ───────────── */
+const parseExcludes = t => [...new Set(t.split(";").map(s => s.trim()).filter(Boolean))].sort((a, b) => b.length - a.length);
+const parseExts = t => [...new Set(t.split(/[;,\s]+/).map(s => s.trim().replace(/^\*/, "").replace(/^\./, "").trim()).filter(Boolean).map(s => "." + s.toLowerCase()))];
+
+function makeKey(name, excludes, cs) {
+  let b = baseName(name); if (!b.trim()) b = name;
+  let k = b;
+  for (const ex of excludes) {
+    if (cs) k = k.split(ex).join("");
+    else k = k.replace(new RegExp(ex.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), "");
+  }
+  k = k.replace(/\s{2,}/g, " ").trim();
+  return k.length ? k : b.trim();
+}
+
+function currentQuery() {
+  return {
+    root: $("in-folder").value.trim().replace(/^"|"$/g, ""),
+    mode: document.querySelector("input[name=mode]:checked").value,
+    excludes: parseExcludes($("in-exclude").value),
+    exts: parseExts($("in-ext").value),
+    cs: $("chk-case").checked,
+    hidden: $("chk-hidden").checked,
+  };
+}
+
+function scan(q) {
+  const inRoot = FS.filter(f => (f.folder + "\\").toLowerCase().startsWith((q.root.replace(/\\+$/, "") + "\\").toLowerCase()));
+  const files = inRoot.filter(f => q.hidden || !f.hidden);
+  const map = new Map();
+  for (const f of files) {
+    let key, label;
+    if (q.mode === "size") {
+      if (f.size === 0) continue;
+      key = "s" + f.size; label = `${fmtBytes(f.size)}  (${f.size.toLocaleString("ko-KR")} 바이트)`;
+    } else {
+      if (q.exts.some(e => f.name.length > e.length && f.name.toLowerCase().endsWith(e))) continue;
+      const k = makeKey(f.name, q.excludes, q.cs);
+      key = q.cs ? k : k.toLowerCase(); label = k;
+    }
+    if (!map.has(key)) map.set(key, { label, size: f.size, files: [] });
+    map.get(key).files.push(f);
+  }
+  let gs = [...map.values()].filter(g => g.files.length > 1);
+  gs.sort(q.mode === "size" ? (a, b) => b.size - a.size : (a, b) => collator.compare(a.label, b.label));
+  gs.forEach(g => g.files.sort((a, b) => fullPath(a).toLowerCase().localeCompare(fullPath(b).toLowerCase())));
+  const dirs = new Set(inRoot.map(f => f.folder)).size;
+  return { groups: gs, dirs, files: inRoot.length, mode: q.mode };
+}
+
+function startSearch() {
+  if (searching) { cancelSearch(); return; }
+  const q = currentQuery();
+  if (!q.root) { toast("검색할 폴더를 입력하세요."); $("in-folder").focus(); return; }
+  if (!q.root.toLowerCase().startsWith(ROOT.toLowerCase().slice(0, 2))) {
+    groups = []; render(); showEmpty("error", "폴더를 찾을 수 없습니다", "시안에서는 'D:\\영상 정리' 아래의 예시 파일만 검색할 수 있습니다.");
+    return;
+  }
+  lastQuery = q;
+  searching = true; setSearchingUi(true);
+  groups = []; selected.clear(); focusId = anchorId = null; sort = { col: -1, asc: true };
+  render(); showEmpty("spin", "검색 중...", q.root);
+  let n = 0; const total = 37;
+  const tick = setInterval(() => {
+    n += 4;
+    setStatus(`검색 중...  폴더 ${Math.min(n, total)}개 · 파일 ${Math.min(n * 3, FS.length * 50).toLocaleString()}개   ${ROOT}\\…`);
+  }, 90);
+  startSearch.timer = setTimeout(() => {
+    clearInterval(tick);
+    const r = scan(q);
+    searching = false; setSearchingUi(false);
+    lastScanInfo = `검사: 폴더 ${r.dirs.toLocaleString()}개, 파일 ${r.files.toLocaleString()}개, 0.${3 + (r.files % 5)}초`;
+    groups = r.groups;
+    if (!groups.length) {
+      render(); setStatus(lastScanInfo);
+      showEmpty("check", r.mode === "size" ? "크기가 같은 파일이 없습니다" : "파일명이 같은 파일이 없습니다", lastScanInfo);
+    } else { render(); setStatus(lastScanInfo); $("scroller").focus(); }
+  }, 800);
+  startSearch.tick = tick;
+}
+function cancelSearch() {
+  clearTimeout(startSearch.timer); clearInterval(startSearch.tick);
+  searching = false; setSearchingUi(false); setStatus("검색이 취소되었습니다.");
+  showEmpty("cancel", "검색이 취소되었습니다", "[검색]을 눌러 다시 시작할 수 있습니다.");
+}
+function setSearchingUi(on) {
+  $("search-label").textContent = on ? "취소" : "검색";
+  $("btn-search").classList.toggle("primary", !on);
+  $("search-ic").innerHTML = on ? '<path d="M6 6l12 12M18 6L6 18"/>' : '<circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>';
+  $("progress").hidden = !on;
+  updateInputs();
+}
+function updateInputs() {
+  const byName = document.querySelector("input[name=mode]:checked").value === "name";
+  $("in-folder").disabled = $("btn-browse").disabled = $("chk-hidden").disabled = searching;
+  document.querySelectorAll("input[name=mode]").forEach(r => r.disabled = searching);
+  $("in-exclude").disabled = $("in-ext").disabled = $("chk-case").disabled = searching || !byName;
+  $("lbl-case").classList.toggle("off", searching || !byName);
+}
+
+/* ───────────── 안내 화면 ───────────── */
+const ICONS = {
+  search: '<circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>',
+  spin: '<path d="M12 3a9 9 0 1 0 9 9" />',
+  check: '<path d="M5 12l5 5 9-10"/>',
+  cancel: '<path d="M6 6l12 12M18 6L6 18"/>',
+  error: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>'
+};
+function showEmpty(icon, title, msg) {
+  $("empty").innerHTML = `<div class="circle"><svg class="${icon === "spin" ? "spin" : ""}" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2">${ICONS[icon]}</svg></div><h2>${esc(title)}</h2><p>${esc(msg)}</p>`;
+  $("empty").hidden = false;
+}
+const hideEmpty = () => $("empty").hidden = true;
+
+/* ───────────── 목록 그리기 ───────────── */
+function sortedFiles(g) {
+  if (sort.col < 0) return g.files;
+  const key = [f => f.name, f => f.folder, f => f.modified, f => typeOf(f)[0], f => f.size, f => f.created, () => 0][sort.col];
+  const arr = [...g.files].sort((a, b) => {
+    const x = key(a), y = key(b);
+    let c = typeof x === "string" ? collator.compare(x, y) : x - y;
+    if (!c) c = fullPath(a).localeCompare(fullPath(b));
+    return sort.asc ? c : -c;
+  });
+  return arr;
+}
+function render() {
+  $("head").innerHTML = COLUMNS.map((c, i) => `<th class="${i === 4 ? "r" : ""}" data-col="${i}">${c}${i === sort.col ? (sort.asc ? "  ▲" : "  ▼") : ""}</th>`).join("");
+  const html = []; rows = [];
+  groups.forEach((g, gi) => {
+    if (!g.files.length) return;
+    html.push(`<tr class="group"><td colspan="7"><div class="line">${gi + 1}. ${esc(g.label)}</div></td></tr>`);
+    for (const f of sortedFiles(g)) {
+      rows.push(f);
+      const [tname, color] = typeOf(f); const bg = PALETTE[gi % PALETTE.length];
+      const label = (ext(f.name) || "").toUpperCase().slice(0, 4);
+      const cls = ["item", selected.has(f.id) ? "sel" : "", focusId === f.id ? "focus" : ""].join(" ");
+      html.push(`<tr class="${cls}" data-id="${f.id}" draggable="true" title="${esc(fullPath(f))}">` +
+        [`<div class="name"><span class="fi" style="background:${color}">${label}</span><span class="nm">${esc(f.name)}</span></div>`,
+          esc(f.folder), fmtDate(f.modified), tname, fmtKb(f.size), fmtDate(f.created), `${gi + 1}. ${esc(g.label)}`]
+          .map((c, i) => `<td class="${i === 4 ? "r" : ""}" style="background:${bg}">${c}</td>`).join("") + "</tr>");
+    }
+  });
+  $("rows").innerHTML = html.join("");
+  if (rows.length) hideEmpty();
+  else if (lastQuery && !searching && $("empty").hidden) showEmpty("check", "목록의 파일을 모두 정리했습니다", "F5를 누르면 같은 조건으로 다시 검색합니다.");
+  updateSummary();
+}
+function updateSummary() {
+  const sets = groups.filter(g => g.files.length).length;
+  const total = rows.reduce((s, f) => s + f.size, 0);
+  $("result").textContent = rows.length ? `세트 ${sets}개 · 파일 ${rows.length}개 · ${fmtBytes(total)}` : "";
+  const sel = rows.filter(f => selected.has(f.id));
+  $("st-sel").textContent = sel.length ? `${sel.length}개 항목 선택함 · ${fmtBytes(sel.reduce((s, f) => s + f.size, 0))}` : "";
+  $("tb-del").disabled = $("tb-perm").disabled = $("tb-folder").disabled = !sel.length;
+  $("tb-auto").disabled = !rows.length;
+}
+function refreshSelection() {
+  document.querySelectorAll("#rows tr.item").forEach(tr => {
+    const id = +tr.dataset.id;
+    tr.classList.toggle("sel", selected.has(id)); tr.classList.toggle("focus", id === focusId);
+  });
+  updateSummary();
+}
+function ensureVisible(id) { document.querySelector(`#rows tr[data-id="${id}"]`)?.scrollIntoView({ block: "nearest" }); }
+const selectedFiles = () => rows.filter(f => selected.has(f.id));
+function removeFromList(files) {
+  const ids = new Set(files.map(f => f.id));
+  groups.forEach(g => g.files = g.files.filter(f => !ids.has(f.id)));
+  ids.forEach(i => selected.delete(i));
+}
+
+/* ───────────── 마우스 선택 ───────────── */
+let renameTimer = null;
+$("rows").addEventListener("mousedown", e => {
+  const tr = e.target.closest("tr.item"); if (!tr || e.target.classList.contains("rename")) return;
+  const id = +tr.dataset.id;
+  const wasSoleSelected = selected.size === 1 && selected.has(id) && focusId === id;
+  if (e.button === 2) { if (!selected.has(id)) { selected = new Set([id]); focusId = anchorId = id; refreshSelection(); } return; }
+  if (e.shiftKey && anchorId != null) {
+    const a = rows.findIndex(f => f.id === anchorId), b = rows.findIndex(f => f.id === id);
+    const range = rows.slice(Math.min(a, b), Math.max(a, b) + 1).map(f => f.id);
+    selected = e.ctrlKey ? new Set([...selected, ...range]) : new Set(range);
+  } else if (e.ctrlKey || e.metaKey) {
+    selected.has(id) ? selected.delete(id) : selected.add(id); anchorId = id;
+  } else if (!selected.has(id)) {
+    selected = new Set([id]); anchorId = id;
+  }
+  focusId = id; refreshSelection();
+  tr.dataset.slow = wasSoleSelected && e.target.closest(".nm") ? "1" : "";
+});
+$("rows").addEventListener("click", e => {
+  const tr = e.target.closest("tr.item"); if (!tr || e.target.classList.contains("rename")) return;
+  const id = +tr.dataset.id;
+  if (!e.shiftKey && !e.ctrlKey && !e.metaKey && selected.size > 1) { selected = new Set([id]); anchorId = id; refreshSelection(); }
+  if (tr.dataset.slow === "1") { clearTimeout(renameTimer); renameTimer = setTimeout(() => beginRename(id), 550); }
+});
+$("rows").addEventListener("dblclick", e => {
+  clearTimeout(renameTimer);
+  const tr = e.target.closest("tr.item"); if (!tr || e.target.classList.contains("rename")) return;
+  openFiles([byId(+tr.dataset.id)]);
+});
+$("head").addEventListener("click", e => {
+  const th = e.target.closest("th"); if (!th) return;
+  const c = +th.dataset.col; sort = { col: c, asc: sort.col === c ? !sort.asc : true }; render();
+});
+
+/* ───────────── 키보드 ───────────── */
+$("scroller").addEventListener("keydown", e => {
+  if (e.target.classList.contains("rename")) return;
+  const idx = rows.findIndex(f => f.id === focusId);
+  const move = to => {
+    if (!rows.length) return;
+    to = Math.max(0, Math.min(rows.length - 1, to)); const id = rows[to].id;
+    if (e.shiftKey && anchorId != null) {
+      const a = rows.findIndex(f => f.id === anchorId);
+      selected = new Set(rows.slice(Math.min(a, to), Math.max(a, to) + 1).map(f => f.id));
+    } else if (!e.ctrlKey) { selected = new Set([id]); anchorId = id; }
+    focusId = id; refreshSelection(); ensureVisible(id); e.preventDefault();
+  };
+  if (e.key === "ArrowDown") move(idx < 0 ? 0 : idx + 1);
+  else if (e.key === "ArrowUp") move(idx < 0 ? 0 : idx - 1);
+  else if (e.key === "Home") move(0);
+  else if (e.key === "End") move(rows.length - 1);
+  else if (e.key === "PageDown") move(idx + 10);
+  else if (e.key === "PageUp") move(idx - 10);
+  else if (e.key === " " && focusId != null && e.ctrlKey) { selected.has(focusId) ? selected.delete(focusId) : selected.add(focusId); refreshSelection(); e.preventDefault(); }
+  else if (e.key === "Enter") { openFiles(selectedFiles()); e.preventDefault(); }
+  else if (e.key === "Delete") { deleteSelected(e.shiftKey); e.preventDefault(); }
+  else if (e.key === "F2") { beginRename(); e.preventDefault(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { selectAll(true); e.preventDefault(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "c") { copyPaths(); e.preventDefault(); }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "F5") { e.preventDefault(); if (!searching && !document.querySelector(".overlay")) startSearch(); }
+  if (e.key === "Escape") closeMenu();
+});
+["in-folder", "in-exclude", "in-ext"].forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter") startSearch(); }));
+
+/* ───────────── 파일 작업 ───────────── */
+function openFiles(files) {
+  if (!files.length) return;
+  toast(files.length === 1 ? `'${files[0].name}' 파일을 연결된 프로그램으로 엽니다 (시안)` : `${files.length}개 파일을 엽니다 (시안)`);
+}
+function openFolder() {
+  const f = byId(focusId) && selected.has(focusId) ? byId(focusId) : selectedFiles()[0];
+  if (f) toast(`탐색기에서 '${f.folder}' 를 열고 파일을 선택합니다 (시안)`);
+}
+function copyPaths() {
+  const text = selectedFiles().map(fullPath).join("\r\n"); if (!text) return;
+  navigator.clipboard?.writeText(text).catch(() => {});
+  toast(`경로 ${selectedFiles().length}개를 복사했습니다`);
+}
+function selectAll(on) { selected = on ? new Set(rows.map(f => f.id)) : new Set(); refreshSelection(); $("scroller").focus(); }
+function autoSelect(pick) {
+  selected = new Set();
+  groups.forEach(g => { if (g.files.length < 2) return; const keep = pick(g.files); g.files.forEach(f => f !== keep && selected.add(f.id)); });
+  refreshSelection(); $("scroller").focus();
+}
+
+async function deleteSelected(permanent) {
+  const files = selectedFiles(); if (!files.length) return;
+  const whole = groups.filter(g => g.files.length && g.files.every(f => selected.has(f.id))).length;
+  let text = (permanent ? `선택한 파일 ${files.length}개를 영구 삭제하시겠습니까?\n영구 삭제한 파일은 휴지통에서 복원할 수 없습니다.` : `선택한 파일 ${files.length}개를 휴지통으로 이동하시겠습니까?`) + "\n\n";
+  text += files.slice(0, 6).map(f => "   " + fullPath(f)).join("\n") + (files.length > 6 ? `\n   ... 외 ${files.length - 6}개` : "");
+  if (whole) text += `\n\n⚠ ${whole}개 세트는 모든 파일이 선택되어 있어 해당 세트의 파일이 하나도 남지 않습니다.`;
+  const r = await dialog({ caption: "삭제 확인", icon: permanent || whole ? "warn" : "q", text, buttons: [{ label: "예(Y)", value: true, primary: true }, { label: "아니요(N)", value: false }] });
+  if (!r.value) { $("scroller").focus(); return; }
+  // 다음 포커스: 선택 항목 중 가장 아래 것의 바로 다음 남은 항목
+  const ids = new Set(files.map(f => f.id));
+  const last = Math.max(...files.map(f => rows.indexOf(f)));
+  const next = rows.slice(last + 1).find(f => !ids.has(f.id)) || rows.slice(0, last).reverse().find(f => !ids.has(f.id));
+  files.forEach(f => FS.splice(FS.indexOf(f), 1));
+  removeFromList(files);
+  selected = next ? new Set([next.id]) : new Set(); focusId = anchorId = next ? next.id : null;
+  render(); if (next) ensureVisible(next.id);
+  setStatus(`${files.length}개 파일을 ${permanent ? "영구 삭제" : "휴지통으로 이동"}했습니다. (시안)`);
+  $("scroller").focus();
+}
+
+/* ───────────── 이름 바꾸기 ───────────── */
+function beginRename(id) {
+  id = id ?? (selected.has(focusId) ? focusId : selectedFiles()[0]?.id);
+  const f = byId(id); if (!f) return;
+  const span = document.querySelector(`#rows tr[data-id="${id}"] .nm`); if (!span) return;
+  const input = document.createElement("input"); input.className = "rename"; input.value = f.name;
+  span.replaceWith(input); input.focus();
+  const b = baseName(f.name); input.setSelectionRange(0, b.length || f.name.length);
+  let done = false;
+  const finish = async commit => {
+    if (done) return; done = true;
+    const val = input.value.trim().replace(/\.+$/, "");
+    if (!commit || val === f.name) { render(); $("scroller").focus(); return; }
+    const err = !val ? "파일 이름을 입력하세요." : /[\\/:*?"<>|]/.test(val) ? '파일 이름에는 다음 문자를 사용할 수 없습니다.\n\\ / : * ? " < > |'
+      : FS.some(o => o !== f && sameFolder(o.folder, f.folder) && o.name.toLowerCase() === val.toLowerCase()) ? `이 위치에 이름이 같은 파일이 이미 있습니다.\n${val}` : null;
+    if (err) { await dialog({ caption: "이름 바꾸기", icon: "warn", text: err, buttons: [{ label: "확인", value: true, primary: true }] }); render(); beginRename(id); return; }
+    if (ext(val) !== ext(f.name)) {
+      const r = await dialog({ caption: "이름 바꾸기", icon: "warn", text: "확장명을 변경하면 파일을 사용할 수 없게 될 수도 있습니다.\n\n변경하시겠습니까?", buttons: [{ label: "예(Y)", value: true, primary: true }, { label: "아니요(N)", value: false }] });
+      if (!r.value) { render(); $("scroller").focus(); return; }
+    }
+    f.name = val; render(); setStatus(`이름을 '${val}'(으)로 바꿨습니다. (시안)`); $("scroller").focus();
+  };
+  input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); finish(true); } else if (e.key === "Escape") { e.preventDefault(); finish(false); } e.stopPropagation(); });
+  input.addEventListener("blur", () => finish(true));
+  input.addEventListener("mousedown", e => e.stopPropagation());
+}
+
+/* ───────────── 끌어서 이동 ───────────── */
+const ghost = document.createElement("div"); ghost.className = "drag-ghost"; document.body.appendChild(ghost);
+$("rows").addEventListener("dragstart", e => {
+  const tr = e.target.closest("tr.item"); if (!tr) return;
+  const id = +tr.dataset.id;
+  if (!selected.has(id)) { selected = new Set([id]); focusId = anchorId = id; refreshSelection(); }
+  dragIds = [...selected];
+  ghost.textContent = dragIds.length === 1 ? byId(id).name : `파일 ${dragIds.length}개`;
+  e.dataTransfer.setDragImage(ghost, -8, -8);
+  e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragIds.map(i => fullPath(byId(i))).join("\n"));
+});
+function clearDrop() { document.querySelectorAll("tr.drop").forEach(t => t.classList.remove("drop")); }
+$("rows").addEventListener("dragover", e => {
+  if (!dragIds) return;
+  const tr = e.target.closest("tr.item"); clearDrop();
+  const sc = $("scroller"), r = sc.getBoundingClientRect();
+  if (e.clientY < r.top + 44) sc.scrollTop -= 12; else if (e.clientY > r.bottom - 24) sc.scrollTop += 12;
+  if (!tr) { setStatus("다른 폴더에 있는 파일 위에 놓으면 그 폴더로 옮깁니다."); return; }
+  const target = byId(+tr.dataset.id);
+  const movable = dragIds.includes(target.id) ? 0 : dragIds.filter(i => !sameFolder(byId(i).folder, target.folder)).length;
+  if (movable) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; tr.classList.add("drop"); setStatus(`놓으면 ${movable}개 파일을 '${target.folder}' 폴더로 옮깁니다.`); }
+  else setStatus("다른 폴더에 있는 파일 위에 놓으면 그 폴더로 옮깁니다.");
+});
+$("rows").addEventListener("drop", e => {
+  const tr = e.target.closest("tr.item"); clearDrop(); if (!tr || !dragIds) return;
+  e.preventDefault(); const ids = dragIds; dragIds = null;
+  moveTo(ids.map(byId), byId(+tr.dataset.id).folder);
+});
+$("rows").addEventListener("dragend", () => { dragIds = null; clearDrop(); setStatus(lastScanInfo); });
+
+function uniqueName(folder, name) {
+  const b = baseName(name), x = ext(name) ? "." + name.slice(name.lastIndexOf(".") + 1) : "";
+  for (let n = 2; ; n++) { const c = `${b} (${n})${x}`; if (!FS.some(o => sameFolder(o.folder, folder) && o.name.toLowerCase() === c.toLowerCase())) return c; }
+}
+async function moveTo(files, folder) {
+  files = files.filter(f => f && !sameFolder(f.folder, folder)); if (!files.length) return;
+  let applyAll = null, moved = 0;
+  for (const f of files) {
+    let newName = f.name;
+    const existing = FS.find(o => o !== f && sameFolder(o.folder, folder) && o.name.toLowerCase() === f.name.toLowerCase());
+    if (existing) {
+      let choice = applyAll;
+      if (!choice) {
+        const r = await dialog({
+          caption: "파일 이동", icon: "warn", heading: "대상 폴더에 이름이 같은 파일이 있습니다",
+          text: `${f.name}\n\n옮길 파일: ${fmtBytes(f.size)}, ${fmtDate(f.modified)}\n${f.folder}  →  ${folder}`,
+          commands: [
+            { label: "덮어쓰기", desc: `대상 폴더의 기존 파일은 휴지통으로 보내고 이 파일로 바꿉니다.\n기존 파일: ${fmtBytes(existing.size)}, ${fmtDate(existing.modified)}`, value: "overwrite" },
+            { label: "이름 바꿔서 이동", desc: `'${uniqueName(folder, f.name)}' 이름으로 옮깁니다.`, value: "rename" },
+            { label: "이 파일은 건너뛰기", value: "skip" }],
+          buttons: [{ label: "취소", value: "cancel" }],
+          verification: files.length > 1 ? "남은 충돌에도 같은 작업 적용" : null
+        });
+        choice = r.value; if (r.all && choice !== "cancel") applyAll = choice;
+      }
+      if (choice === "cancel") break;
+      if (choice === "skip") continue;
+      if (choice === "rename") newName = uniqueName(folder, f.name);
+      if (choice === "overwrite") { FS.splice(FS.indexOf(existing), 1); removeFromList([existing]); }
+    }
+    f.folder = folder; f.name = newName; moved++;
+  }
+  render();
+  setStatus(moved ? `${moved}개 파일을 '${folder}' 폴더로 옮겼습니다. (시안)` : lastScanInfo);
+  $("scroller").focus();
+}
+
+/* ───────────── 대화 상자 (TaskDialog 모양) ───────────── */
+function dialog({ caption, icon, heading, text, buttons = [], commands = [], verification }) {
+  return new Promise(resolve => {
+    const ov = document.createElement("div"); ov.className = "overlay";
+    const icColor = { warn: "#F59E0B", q: "#2563EB" }[icon] || "#2563EB";
+    ov.innerHTML = `<div class="dialog" role="dialog">
+      <div class="cap">${esc(caption)}</div>
+      <div class="body"><div class="ic" style="background:${icColor}">${icon === "q" ? "?" : "!"}</div>
+        <div>${heading ? `<h3>${esc(heading)}</h3>` : ""}<div class="txt">${esc(text)}</div></div></div>
+      ${commands.length ? `<div class="cmds">${commands.map((c, i) => `<button class="cmd" data-c="${i}"><b>→ ${esc(c.label)}</b>${c.desc ? `<small>${esc(c.desc)}</small>` : ""}</button>`).join("")}</div>` : ""}
+      <div class="foot">${verification ? `<label><input type="checkbox" id="dlg-all"> ${esc(verification)}</label>` : ""}
+        ${buttons.map((b, i) => `<button class="btn ${b.primary ? "primary" : ""}" data-b="${i}">${esc(b.label)}</button>`).join("")}</div></div>`;
+    $("win").appendChild(ov);
+    const close = value => { const all = ov.querySelector("#dlg-all")?.checked; ov.remove(); resolve({ value, all }); };
+    ov.querySelectorAll("[data-b]").forEach(b => b.onclick = () => close(buttons[+b.dataset.b].value));
+    ov.querySelectorAll("[data-c]").forEach(b => b.onclick = () => close(commands[+b.dataset.c].value));
+    ov.addEventListener("keydown", e => {
+      e.stopPropagation();
+      if (e.key === "Escape") close(buttons.find(b => !b.primary)?.value ?? false);
+      if (e.key.toLowerCase() === "y" && buttons.some(b => b.value === true)) close(true);
+      if (e.key.toLowerCase() === "n" && buttons.some(b => b.value === false)) close(false);
+    });
+    (ov.querySelector(".cmd") || ov.querySelector(".btn.primary") || ov.querySelector(".btn")).focus(); // 기본 버튼 = 예(삭제)
+  });
+}
+
+/* ───────────── 우클릭 메뉴 / 자동 선택 메뉴 ───────────── */
+function closeMenu() { document.querySelectorAll(".menu").forEach(m => m.remove()); }
+function showMenu(x, y, items) {
+  closeMenu();
+  const m = document.createElement("div"); m.className = "menu";
+  m.innerHTML = items.map((it, i) => it === "-" ? "<hr>" :
+    `<button data-i="${i}" class="${it.danger ? "danger" : ""}" ${it.disabled ? "disabled" : ""}>${it.bold ? `<b>${it.label}</b>` : it.label}${it.kbd ? `<kbd>${it.kbd}</kbd>` : ""}</button>`).join("");
+  document.body.appendChild(m);
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.min(x, innerWidth - w - 6) + "px"; m.style.top = Math.min(y, innerHeight - h - 6) + "px";
+  m.querySelectorAll("button").forEach(b => b.onclick = () => { closeMenu(); items[+b.dataset.i].run(); });
+}
+document.addEventListener("mousedown", e => { if (!e.target.closest(".menu")) closeMenu(); });
+$("rows").addEventListener("contextmenu", e => {
+  const tr = e.target.closest("tr.item"); if (!tr) return; e.preventDefault();
+  const n = selectedFiles().length;
+  showMenu(e.clientX, e.clientY, [
+    { label: "열기", kbd: "Enter", bold: true, run: () => openFiles(selectedFiles()) },
+    { label: "파일 위치 열기", run: openFolder },
+    { label: "경로 복사", kbd: "Ctrl+C", run: copyPaths },
+    { label: "이름 바꾸기", kbd: "F2", disabled: n !== 1, run: () => beginRename() },
+    "-",
+    { label: "휴지통으로 삭제", kbd: "Del", run: () => deleteSelected(false) },
+    { label: "영구 삭제", kbd: "Shift+Del", danger: true, run: () => deleteSelected(true) },
+    "-",
+    { label: "속성", run: () => { const f = selectedFiles()[0]; toast(`'${f.name}' 속성 창을 엽니다 (시안)`); } }
+  ]);
+});
+$("tb-auto").onclick = e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  showMenu(r.left, r.bottom + 2, [
+    { label: "각 세트에서 최신 파일만 남기고 선택", run: () => autoSelect(fs => fs.reduce((a, b) => b.modified > a.modified ? b : a)) },
+    { label: "각 세트에서 가장 오래된 파일만 남기고 선택", run: () => autoSelect(fs => fs.reduce((a, b) => b.modified < a.modified ? b : a)) },
+    { label: "각 세트에서 가장 큰 파일만 남기고 선택", run: () => autoSelect(fs => fs.reduce((a, b) => b.size > a.size ? b : a)) },
+    "-",
+    { label: "모두 선택", kbd: "Ctrl+A", run: () => selectAll(true) },
+    { label: "선택 해제", run: () => selectAll(false) }
+  ]);
+};
+
+/* ───────────── 버튼 연결 ───────────── */
+$("btn-search").onclick = startSearch;
+$("btn-browse").onclick = () => { $("in-folder").value = ROOT; toast("시안에서는 예시 폴더 'D:\\영상 정리'만 선택할 수 있습니다"); };
+$("tb-del").onclick = () => deleteSelected(false);
+$("tb-perm").onclick = () => deleteSelected(true);
+$("tb-folder").onclick = openFolder;
+document.querySelectorAll("input[name=mode]").forEach(r => r.onchange = updateInputs);
+
+/* ───────────── 시작 ───────────── */
+render();
+updateInputs();
+showEmpty("search", "검색할 폴더를 선택하세요", "폴더 경로를 입력하거나 [찾아보기]를 누른 뒤 [검색]을 누르세요. (시안에는 예시 파일 24개가 들어 있습니다)");
+</script>
+</body>
+</html>
